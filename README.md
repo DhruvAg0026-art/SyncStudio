@@ -185,6 +185,7 @@ Guests can always join rooms. Google sign-in is optional and adds a **My Documen
 4. Create a Firebase Admin service account and put its JSON in the backend's `FIREBASE_SERVICE_ACCOUNT_JSON`. Set `FIREBASE_PROJECT_ID` to the same project.
 5. Add your deployed frontend domain to Firebase *Authentication > Settings > Authorized domains*.
 6. Set Firestore security rules to **deny all direct client reads and writes**. Only the backend (Admin SDK) accesses the `documents` collection.
+   This repo ships the rules in `firestore.rules`. Publish them with `npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID`, or paste the file into *Firestore > Rules* in the Firebase console.
 
 Google sign-in and My Documents stay unavailable until both the frontend and backend settings are present. Guest access keeps working either way.
 
