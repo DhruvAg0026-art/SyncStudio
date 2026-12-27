@@ -42,6 +42,9 @@ function readInitialState() {
     username,
     color: /^#[0-9a-f]{6}$/i.test(profile.color || "") ? profile.color : colorFor(username),
     room: cleanRoom(params.get("room")) || DEFAULT_ROOM,
+    // Only a room link (shared link, invite, or a refresh inside a room) joins
+    // automatically. A saved name alone just pre-fills the start screen.
+    autoJoin: Boolean(cleanRoom(params.get("room"))),
     mode: params.get("mode") === "code" ? "code" : "doc",
     inviteToken: params.get("invite") || "",
   }
@@ -119,7 +122,7 @@ const STATUS = {
 
 function App() {
   const [initial] = useState(readInitialState)
-  const [username, setUsername] = useState(initial.username)
+  const [username, setUsername] = useState(initial.autoJoin ? initial.username : "")
   const [joinName, setJoinName] = useState(initial.username)
   const [room, setRoom] = useState(initial.room)
   const [joinRoom, setJoinRoom] = useState(initial.room)
@@ -253,9 +256,19 @@ function App() {
     }
   }, [theme])
 
-  // Keep the URL shareable: room + mode (never the username)
+  // Keep the URL shareable: room + mode (never the username). When the user
+  // leaves (leave, Home, removed, room deleted) the room is dropped from the URL
+  // so a refresh shows the start screen instead of rejoining.
+  const wasInRoomRef = useRef(Boolean(username))
   useEffect(() => {
-    if (!username) return
+    if (!username) {
+      if (wasInRoomRef.current) {
+        wasInRoomRef.current = false
+        window.history.replaceState({}, "", window.location.pathname)
+      }
+      return
+    }
+    wasInRoomRef.current = true
     const params = new URLSearchParams({ room, mode })
     if (inviteToken) params.set("invite", inviteToken)
     window.history.replaceState({}, "", `?${params.toString()}`)
