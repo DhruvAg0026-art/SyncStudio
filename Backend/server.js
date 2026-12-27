@@ -804,11 +804,33 @@ app.use((error, _req, res, next) => {
   return res.status(error.status || 500).json({ error: "The request could not be completed." });
 });
 
-process.on("SIGTERM", () => {
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log("info", "server.shutdown", { signal });
+
+  // Never hang forever: force-exit if a clean shutdown takes too long.
+  const forceExit = setTimeout(() => {
+    log("error", "server.shutdown_timeout", { signal });
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+
   io.close(async () => {
-    for (const document of ySocketIO.documents.values()) {
-      await ySocketIO.persistence?.provider?.flushDocument(document.name);
+    let exitCode = 0;
+    try {
+      for (const document of ySocketIO.documents.values()) {
+        await ySocketIO.persistence?.provider?.flushDocument(document.name);
+      }
+      await ySocketIO.persistence?.provider?.destroy();
+    } catch (error) {
+      exitCode = 1;
+      log("error", "server.shutdown_failed", { message: error.message });
     }
-    await ySocketIO.persistence?.provider?.destroy();
+    process.exit(exitCode);
   });
-});
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
